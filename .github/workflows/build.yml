@@ -102,6 +102,51 @@ jobs:
       - name: 修补厂端 Makefile（LTO 下的 duplicate symbol）
         run: sh scripts/patch_vendor.sh
 
+      - name: 为 4.14 补 path_umount（KSU-Next 需要，自带的注入时机太晚）
+        run: |
+          set -e
+          F=kernel/fs/namespace.c
+          if grep -q "^int path_umount" $F; then
+            echo "已存在，跳过"
+          else
+            cat >> $F <<'CEOF'
+          /* KSU-Next backport: path_umount() for kernel < 5.9 */
+          static int can_umount(const struct path *path, int flags)
+          {
+              struct mount *mnt = real_mount(path->mnt);
+
+              if (flags & ~(MNT_FORCE | MNT_DETACH | MNT_EXPIRE | UMOUNT_NOFOLLOW))
+                  return -EINVAL;
+              if (!may_mount())
+                  return -EPERM;
+              if (path->dentry != path->mnt->mnt_root)
+                  return -EINVAL;
+              if (!check_mnt(mnt))
+                  return -EINVAL;
+              if (mnt->mnt.mnt_flags & MNT_LOCKED)
+                  return -EINVAL;
+              if (flags & MNT_FORCE && !capable(CAP_SYS_ADMIN))
+                  return -EPERM;
+              return 0;
+          }
+
+          int path_umount(struct path *path, int flags)
+          {
+              struct mount *mnt = real_mount(path->mnt);
+              int ret;
+
+              ret = can_umount(path, flags);
+              if (!ret)
+                  ret = do_umount(mnt, flags);
+              dput(path->dentry);
+              mntput_no_expire(mnt);
+              return ret;
+          }
+          CEOF
+          fi
+          grep -n "^int path_umount" $F
+          grep -n "^static int can_umount" $F
+
       - name: 移植 EROFS 驱动
         if: env.ENABLE_EROFS == '1'
         run: sh scripts/fetch_erofs.sh
