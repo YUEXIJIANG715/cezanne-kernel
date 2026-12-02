@@ -20,6 +20,13 @@ CONFIG_KPROBES=y
 CONFIG_KRETPROBES=y
 CONFIG_KPROBE_EVENTS=y
 CONFIG_KALLSYMS=y
+
+# 必须显式关掉 manual hook：
+# base.config 里原厂 KPROBES=n，build.sh 在应用片段前会先跑一次
+# olddefconfig，那时 KSU_MANUAL_HOOK 按 "default y if !KPROBES" 被设成 y；
+# 之后即使开了 KPROBES，MANUAL_HOOK 仍是 y，会把 choice 块挡死，
+# 导致 KSU_KPROBES_HOOK 被强制为 n，Kbuild 报 "No hooks were defined"。
+CONFIG_KSU_MANUAL_HOOK=n
 CONFIG_KSU_KPROBES_HOOK=y
 
 # --- 模块系统与管理器依赖 ---
