@@ -106,13 +106,13 @@ jobs:
         if: env.ENABLE_EROFS == '1'
         run: sh scripts/fetch_erofs.sh
 
-      - name: 克隆 KernelSU v0.9.5（最后支持非 GKI 的版本）
+      - name: 克隆 KernelSU-Next（legacy 分支，支持 4.14 非 GKI）
         if: env.ENABLE_KSU == '1'
         run: |
           set -e
-          git clone --filter=blob:none https://github.com/tiann/KernelSU.git KernelSU
-          git -C KernelSU checkout v0.9.5
-          echo "commit count: $(git -C KernelSU rev-list --count HEAD)"
+          git clone -b legacy https://github.com/KernelSU-Next/KernelSU-Next.git KernelSU
+          echo "KernelSU-Next 版本: $(git -C KernelSU rev-parse --short HEAD)"
+          test -f KernelSU/kernel/Kbuild || { echo "Kbuild 缺失，分支不对"; exit 1; }
 
       - name: 预检 fs/erofs 编译（失败即止，省时间）
         if: env.ENABLE_EROFS == '1'
