@@ -1,0 +1,43 @@
+# ============================================================
+# KernelSU-Next 配置片段 —— cezanne 4.14.186（非 GKI legacy）
+#
+# 只在 workflow 勾选 enable_ksu=true 时应用。
+#
+# 4.14 上的 hook 选择：
+#   KSU_SYSCALL_TABLE_HOOK 需要 >= 4.17，用不了
+#   KSU_MANUAL_HOOK        需要手动改源码插桩，暂不用
+#   只剩 KSU_KPROBES_HOOK  官方标注"不建议 5.10 以下"，但 0.9.5 时代
+#                          就是靠同类 kprobe 在这颗内核上跑通的
+#
+# 注意：不要开 KALLSYMS_ALL —— 原厂 config 里是 n，
+#       开了会被 build.sh 的关键项门禁拦下。
+# ============================================================
+
+CONFIG_KSU=y
+
+# --- kprobe hook 依赖链 ---
+CONFIG_KPROBES=y
+CONFIG_KRETPROBES=y
+CONFIG_KPROBE_EVENTS=y
+CONFIG_KALLSYMS=y
+
+# 必须显式关掉 manual hook：
+# base.config 里原厂 KPROBES=n，build.sh 在应用片段前会先跑一次
+# olddefconfig，那时 KSU_MANUAL_HOOK 按 "default y if !KPROBES" 被设成 y；
+# 之后即使开了 KPROBES，MANUAL_HOOK 仍是 y，会把 choice 块挡死，
+# 导致 KSU_KPROBES_HOOK 被强制为 n，Kbuild 报 "No hooks were defined"。
+CONFIG_KSU_MANUAL_HOOK=n
+CONFIG_KSU_KPROBES_HOOK=y
+
+# --- 模块系统与管理器依赖 ---
+CONFIG_MODULES=y
+CONFIG_MODULE_UNLOAD=y
+CONFIG_OVERLAY_FS=y
+CONFIG_TMPFS_XATTR=y
+
+# --- WiFi/BT 依赖：mddp 真实实现（开源树的 dummy 不导出 mddp_drv_attach）---
+CONFIG_MTK_MDDP_SUPPORT=y
+CONFIG_MTK_MCIF_WIFI_SUPPORT=y
+
+# --- 关闭调试信息，缩短云端编译时间 ---
+# CONFIG_DEBUG_INFO is not set
